@@ -1,0 +1,677 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Vapour ERP</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;700&display=swap" rel="stylesheet">
+    <style>
+        /* Modern ERP Theme */
+        body { background-color: #0f172a; color: #e2e8f0; font-family: 'Inter', sans-serif; overflow: hidden; }
+        .font-mono { font-family: 'JetBrains Mono', monospace; }
+        .glass-panel { background: rgba(30, 41, 59, 0.7); backdrop-filter: blur(10px); border: 1px solid rgba(255, 255, 255, 0.1); border-radius: 12px; }
+        .sidebar { transition: transform 0.3s ease-in-out; width: 260px; height: 100vh; background: #1e293b; border-right: 1px solid #334155; position: fixed; left: 0; top: 0; z-index: 40; }
+        .nav-item { display: flex; align-items: center; gap: 12px; padding: 12px 16px; margin: 4px 12px; border-radius: 8px; cursor: pointer; color: #94a3b8; transition: 0.2s; font-weight: 500; }
+        .nav-item:hover { background: #334155; color: white; }
+        .nav-item.active { background: #3b82f6; color: white; box-shadow: 0 4px 12px rgba(59, 130, 246, 0.3); }
+        .nav-item.locked::after { content: '🔒'; font-size: 10px; margin-left: auto; opacity: 0.5; }
+        .btn-primary { background: #3b82f6; color: white; padding: 10px 20px; border-radius: 8px; font-weight: 600; transition: 0.2s; }
+        .btn-primary:hover { background: #2563eb; transform: translateY(-1px); }
+        input, select, textarea { background: #020617; border: 1px solid #334155; color: white; padding: 10px; border-radius: 6px; width: 100%; outline: none; transition: border 0.2s; }
+        input:focus, textarea:focus { border-color: #3b82f6; }
+        
+        /* Loading Overlay */
+        #loader { position: fixed; inset: 0; background: #0f172a; z-index: 100; display: flex; align-items: center; justify-content: center; flex-direction: column; }
+        .failsafe-btn { animation: fadeIn 2s ease-in 3s forwards; opacity: 0; } 
+        @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+        
+        ::-webkit-scrollbar { width: 6px; }
+        ::-webkit-scrollbar-thumb { background: #475569; border-radius: 10px; }
+
+        /* Trend Indicators */
+        .trend-up { color: #4ade80; }
+        .trend-down { color: #f87171; }
+    </style>
+</head>
+<body>
+
+<!-- 1. LOADING SCREEN -->
+<div id="loader">
+    <div class="animate-spin h-12 w-12 border-4 border-sky-500 border-t-transparent rounded-full mb-4"></div>
+    <div class="text-sky-500 font-bold tracking-widest text-lg">VAPOUR ERP</div>
+    <div class="text-slate-500 text-xs mt-2" id="loaderText">Establishing Secure Connection...</div>
+    <button onclick="document.getElementById('loader').style.display='none'; document.getElementById('loginPortal').classList.remove('hidden');" 
+            class="failsafe-btn mt-8 text-xs border border-red-900 bg-red-900/20 text-red-400 p-3 rounded hover:bg-red-900 hover:text-white transition cursor-pointer">
+        ⚠️ Click here if stuck loading
+    </button>
+</div>
+
+<!-- 2. OPERATOR LOGIN -->
+<div id="loginPortal" class="fixed inset-0 bg-[#0f172a] z-50 flex items-center justify-center hidden">
+    <div class="glass-panel p-8 w-full max-w-md shadow-2xl border-t-4 border-sky-500 relative overflow-hidden">
+        <div class="absolute top-0 right-0 w-32 h-32 bg-sky-500/10 rounded-full blur-3xl -mr-16 -mt-16"></div>
+        <h2 class="text-3xl font-extrabold text-white mb-2 text-center">Vapour Login</h2>
+        <p class="text-slate-400 text-sm text-center mb-8">Authorized Personnel Only</p>
+        <form id="operatorForm" class="space-y-4">
+            <div><label class="text-xs font-bold text-slate-500 uppercase">Operator ID</label><input type="text" id="opId" value="OP-01" class="font-mono" readonly></div>
+            <div><label class="text-xs font-bold text-slate-500 uppercase">Access PIN</label><input type="password" id="opPin" placeholder="Enter PIN (Any 4 digits)" class="text-center text-xl tracking-widest" maxlength="4" required></div>
+            <button type="submit" class="btn-primary w-full py-3 shadow-lg shadow-sky-900/20">ENTER DASHBOARD</button>
+        </form>
+    </div>
+</div>
+
+<!-- 3. MAIN ERP INTERFACE -->
+<div id="mainApp" class="flex h-screen hidden">
+    <!-- SIDEBAR -->
+    <aside id="sidebar" class="sidebar">
+        <div class="p-6 flex items-center gap-3 mb-6">
+            <div class="w-8 h-8 bg-sky-500 rounded-lg flex items-center justify-center font-bold text-white">V</div>
+            <div><h1 class="font-bold text-white">Vapour</h1><p class="text-[10px] text-slate-400">Pollution Center</p></div>
+        </div>
+        <nav class="flex-1">
+            <div class="nav-item active" onclick="nav('dashboard')"><span>🏠</span> Dashboard</div>
+            <div class="nav-item" onclick="nav('operations')"><span>⚡</span> Operations</div>
+            <div class="nav-item" onclick="nav('daily')"><span>📅</span> Daily Logs</div>
+            <div class="nav-item" onclick="nav('records')"><span>📂</span> All Records</div>
+            <div class="nav-item" onclick="nav('reports')"><span>📈</span> Reports & Analysis</div>
+            <div class="nav-item" onclick="nav('finance')"><span>💰</span> Finance Portal</div>
+            <div class="nav-item" onclick="nav('crm')"><span>📞</span> Renewal CRM</div>
+            <div class="nav-item" onclick="nav('settings')"><span>⚙️</span> Shop Settings</div>
+        </nav>
+        <div class="p-4 border-t border-slate-800"><button onclick="location.reload()" class="text-xs text-red-400 mt-2 hover:underline w-full text-left pl-4">Logout</button></div>
+    </aside>
+
+    <!-- MAIN CONTENT -->
+    <main class="flex-1 ml-[260px] flex flex-col h-screen bg-[#0f172a]">
+        <header class="h-16 border-b border-slate-800 flex items-center justify-between px-8 bg-[#0f172a]/90 backdrop-blur z-30 sticky top-0">
+            <h2 id="pageTitle" class="text-xl font-bold text-white">Dashboard</h2>
+            <div class="flex items-center gap-4">
+                <div id="stockWarning" class="hidden text-xs font-bold bg-red-900 text-red-200 px-3 py-1 rounded border border-red-700 animate-pulse">Low Stock!</div>
+                <button onclick="generateClosingReport()" class="text-xs bg-slate-800 hover:bg-slate-700 text-sky-400 border border-sky-900 px-3 py-1.5 rounded flex items-center gap-2">
+                    <span>📑</span> Closing Report
+                </button>
+                <div class="relative w-80">
+                    <input type="text" id="globalSearch" placeholder="Search Vehicle No or Phone" class="pl-10 bg-slate-800 border-slate-700 rounded-full text-sm py-2 focus:ring-2 focus:ring-sky-500">
+                    <span class="absolute left-3 top-2.5 text-slate-400">🔍</span>
+                </div>
+            </div>
+        </header>
+
+        <div class="flex-1 overflow-y-auto p-8 relative">
+            
+            <!-- DASHBOARD VIEW -->
+            <div id="view-dashboard" class="space-y-6">
+                <div class="grid grid-cols-1 md:grid-cols-4 gap-6">
+                    <div class="glass-panel p-6 border-l-4 border-sky-500"><p class="text-xs text-slate-400 uppercase">Tests Today</p><p class="text-3xl font-bold text-white mt-1" id="kpiCount">0</p></div>
+                    <div class="glass-panel p-6 border-l-4 border-green-500"><p class="text-xs text-slate-400 uppercase">Revenue Today</p><p class="text-3xl font-bold text-white mt-1" id="kpiRevenue">₹0</p></div>
+                    <div class="glass-panel p-6 border-l-4 border-purple-500"><p class="text-xs text-slate-400 uppercase">Net Profit</p><p class="text-3xl font-bold text-white mt-1" id="kpiProfit">₹0</p></div>
+                    <div class="glass-panel p-6 border-l-4 border-amber-500 hover:bg-slate-800 cursor-pointer transition" onclick="nav('crm')"><p class="text-xs text-slate-400 uppercase">Due for Renewal</p><p class="text-3xl font-bold text-white mt-1" id="kpiDue">0</p></div>
+                </div>
+                <div class="glass-panel p-6"><h3 class="text-lg font-bold text-white mb-4">Recent Certificates</h3><table class="w-full text-left text-sm text-slate-400"><thead class="uppercase text-xs border-b border-slate-700"><tr><th class="py-3">Reg No</th><th>Client</th><th>Result</th><th>Status</th></tr></thead><tbody id="recentActivityList"></tbody></table></div>
+            </div>
+
+            <!-- VIEW: REPORTS (NEW) -->
+            <div id="view-reports" class="hidden space-y-6">
+                <div class="glass-panel p-6">
+                    <div class="flex flex-col md:flex-row justify-between items-center mb-6 gap-4">
+                        <div><h2 class="text-2xl font-bold text-white">Performance Report</h2><p class="text-xs text-slate-400">Financial & Operational Analytics</p></div>
+                        <div class="flex gap-2 items-center bg-slate-800 p-2 rounded-lg border border-slate-700">
+                            <span class="text-xs text-slate-400 px-2">From:</span><input type="date" id="repStart" class="bg-slate-900 w-32 text-xs border-slate-600 h-8">
+                            <span class="text-xs text-slate-400 px-2">To:</span><input type="date" id="repEnd" class="bg-slate-900 w-32 text-xs border-slate-600 h-8">
+                            <button onclick="generateReport()" class="btn-primary text-xs py-1 px-4 h-8">Analyze</button>
+                        </div>
+                    </div>
+
+                    <!-- Report KPIs -->
+                    <div class="grid grid-cols-2 md:grid-cols-4 gap-4 mb-8">
+                        <div class="bg-slate-800/50 p-4 rounded-lg border border-slate-700">
+                            <p class="text-[10px] text-slate-400 uppercase">Period Revenue</p>
+                            <div class="flex items-end gap-2"><p class="text-2xl font-bold text-white" id="repRev">₹0</p><span class="text-xs mb-1" id="repRevTrend">--</span></div>
+                        </div>
+                        <div class="bg-slate-800/50 p-4 rounded-lg border border-slate-700">
+                            <p class="text-[10px] text-slate-400 uppercase">Period Expenses</p>
+                            <div class="flex items-end gap-2"><p class="text-2xl font-bold text-red-400" id="repExp">₹0</p><span class="text-xs mb-1" id="repExpTrend">--</span></div>
+                        </div>
+                         <div class="bg-slate-800/50 p-4 rounded-lg border border-slate-700">
+                            <p class="text-[10px] text-slate-400 uppercase">Net Profit</p>
+                            <div class="flex items-end gap-2"><p class="text-2xl font-bold text-green-400" id="repNet">₹0</p><span class="text-xs mb-1" id="repNetTrend">--</span></div>
+                        </div>
+                        <div class="bg-slate-800/50 p-4 rounded-lg border border-slate-700">
+                            <p class="text-[10px] text-slate-400 uppercase">Tests Conducted</p>
+                            <div class="flex items-end gap-2"><p class="text-2xl font-bold text-blue-400" id="repTests">0</p><span class="text-xs mb-1" id="repTestsTrend">--</span></div>
+                        </div>
+                    </div>
+
+                    <!-- Charts -->
+                    <div class="grid grid-cols-1 md:grid-cols-3 gap-6 mb-6">
+                        <div class="col-span-2 bg-slate-800/30 p-4 rounded-lg border border-slate-700">
+                            <h4 class="text-xs font-bold text-slate-400 uppercase mb-4">Revenue Trend (Daily)</h4>
+                            <div class="h-64"><canvas id="repTrendChart"></canvas></div>
+                        </div>
+                        <div class="col-span-1 bg-slate-800/30 p-4 rounded-lg border border-slate-700">
+                            <h4 class="text-xs font-bold text-slate-400 uppercase mb-4">Payment Mode</h4>
+                            <div class="h-48"><canvas id="repPayChart"></canvas></div>
+                            <div class="mt-4 text-xs text-center text-slate-400">Cash vs UPI Distribution</div>
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                        <div class="bg-slate-800/30 p-4 rounded-lg border border-slate-700">
+                            <h4 class="text-xs font-bold text-slate-400 uppercase mb-4">Vehicle Composition</h4>
+                            <div class="h-48 flex justify-center"><canvas id="repVehChart"></canvas></div>
+                        </div>
+                         <div class="bg-slate-800/30 p-4 rounded-lg border border-slate-700">
+                            <h4 class="text-xs font-bold text-slate-400 uppercase mb-4">Fuel Type Split</h4>
+                            <div class="h-48 flex justify-center"><canvas id="repFuelChart"></canvas></div>
+                        </div>
+                    </div>
+
+                </div>
+            </div>
+
+            <!-- OPERATIONS VIEW -->
+            <div id="view-operations" class="hidden grid grid-cols-1 lg:grid-cols-3 gap-8">
+                <!-- Client Context -->
+                <div class="lg:col-span-1 space-y-6">
+                    <div class="glass-panel p-6">
+                        <div class="flex justify-between items-center mb-4"><h3 class="font-bold text-white">Client Context</h3><span id="clientBadge" class="text-xs bg-slate-700 px-2 py-1 rounded text-slate-300">No Client Selected</span></div>
+                        <div id="clientSearchArea"><input type="tel" id="opClientPhone" placeholder="Enter Phone Number..." class="mb-2"><button onclick="fetchClientContext()" class="w-full btn-primary text-sm">Fetch / Create Client</button></div>
+                        <div id="activeClientDetails" class="hidden mt-4 space-y-3 pt-4 border-t border-slate-700">
+                            <div><label class="text-[10px] uppercase text-slate-500">Name</label><input type="text" id="opClientName"></div>
+                            <div><label class="text-[10px] uppercase text-slate-500">Address</label><input type="text" id="opClientAddress"></div>
+                            <div class="flex gap-2"><button onclick="saveClientDetails()" class="flex-1 bg-green-600 text-white p-2 rounded text-xs font-bold">Save Info</button><button onclick="clearContext()" class="flex-1 bg-slate-700 text-white p-2 rounded text-xs">Close</button></div>
+                        </div>
+                    </div>
+                    <div id="clientFleetPanel" class="glass-panel p-6 hidden">
+                        <h3 class="font-bold text-white mb-3 flex items-center gap-2"><span class="text-sky-400">🚗</span> Saved Vehicles</h3>
+                        <div id="clientFleetList" class="space-y-2 max-h-60 overflow-y-auto pr-2"></div>
+                    </div>
+                </div>
+                
+                <div class="lg:col-span-2 space-y-6">
+                    <div class="glass-panel p-8 border-t-4 border-green-500 opacity-50 pointer-events-none transition" id="vehicleEntryPanel">
+                        <div class="flex justify-between items-center mb-6"><h3 class="text-xl font-bold text-white">Issue New Certificate</h3><button onclick="resetForm()" class="text-xs text-slate-400 hover:text-white">Clear Form</button></div>
+                        <form id="vehicleForm" class="grid grid-cols-2 gap-5">
+                            <input type="text" id="vReg" placeholder="KL-07-AB-1234" class="col-span-2 text-2xl font-black uppercase tracking-widest bg-slate-900 border-slate-600 focus:border-green-500 p-4 rounded-lg" required>
+                            <select id="vType" onchange="autoFillFee()" class="bg-slate-800"><option value="" disabled selected>Vehicle Type</option><option value="Bike">Two Wheeler</option><option value="Auto">Three Wheeler</option><option value="Car">Car / Jeep</option><option value="Truck">Heavy Vehicle</option></select>
+                            <select id="vFuel" onchange="autoFillFee()" class="bg-slate-800"><option value="" disabled selected>Fuel Type</option><option value="Petrol">Petrol</option><option value="Diesel">Diesel</option><option value="CNG">CNG</option><option value="EV">Electric</option></select>
+                            <select id="vBS" onchange="autoFillFee()" class="bg-slate-800"><option value="BS-IV">BS-IV</option><option value="BS-VI">BS-VI</option><option value="BS-III">BS-III (Old)</option></select>
+                            <div class="flex gap-2"><input type="text" id="vMake" placeholder="Make" class="bg-slate-800 flex-1"><input type="text" id="vModel" placeholder="Model" class="bg-slate-800 flex-1"></div>
+                            <div class="col-span-2 grid grid-cols-4 gap-4 bg-slate-900/50 p-4 rounded-lg border border-slate-700">
+                                <div><label class="text-[10px] text-slate-500 uppercase">Test Date</label><input type="date" id="vDate" class="text-sm"></div>
+                                <div><label class="text-[10px] text-slate-500 uppercase">Validity</label><select id="vValid" class="text-sm"><option value="6">6 Months</option><option value="12">1 Year</option></select></div>
+                                <div><label class="text-[10px] text-slate-500 uppercase">Test Result</label><select id="vResult" class="text-sm bg-slate-900 border-slate-700 text-green-400 font-bold"><option value="Pass">PASS</option><option value="Fail" class="text-red-400">FAIL</option><option value="Unsuccessful" class="text-yellow-400">UNSUCCESSFUL</option></select></div>
+                                <div><label class="text-[10px] text-slate-500 uppercase">Payment</label><select id="vPayment" class="text-sm bg-slate-900 border-slate-700"><option value="Cash">Cash</option><option value="UPI">UPI / Online</option></select></div>
+                            </div>
+                            <div class="col-span-2"><label class="text-[10px] text-slate-500 uppercase">Total Fee</label><div class="relative"><span class="absolute left-3 top-3 text-slate-400 text-lg">₹</span><input type="number" id="vFee" class="pl-8 text-2xl text-green-400 font-bold bg-slate-900 p-3 rounded border border-green-900"></div></div>
+                            <button type="submit" class="col-span-2 bg-green-600 hover:bg-green-500 text-white py-4 rounded-lg font-bold shadow-lg text-lg transition-all hover:scale-[1.01]">GENERATE RECORD</button>
+                        </form>
+                    </div>
+                    <div id="vehicleHistoryPanel" class="glass-panel p-6 hidden">
+                        <h3 class="text-sm font-bold text-slate-400 uppercase mb-3 flex items-center gap-2"><span>📜</span> History For: <span id="historyRegNo" class="text-white"></span></h3>
+                        <div class="overflow-x-auto"><table class="w-full text-left text-xs text-slate-400"><thead class="border-b border-slate-700 bg-slate-800/50"><tr><th class="p-2">Date</th><th>Result</th><th>Validity</th><th>Fee</th></tr></thead><tbody id="historyList"></tbody></table></div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- VIEW: DAILY LOGS -->
+            <div id="view-daily" class="hidden space-y-6">
+                <div class="glass-panel p-6">
+                    <div class="flex flex-col md:flex-row justify-between items-center mb-6 gap-4">
+                        <h2 class="text-2xl font-bold text-white">Daily Test Register</h2>
+                        <div class="flex gap-2 items-center">
+                            <label class="text-sm text-slate-400">Select Date:</label>
+                            <input type="date" id="dailyLogDate" class="bg-slate-800 border-slate-700 text-sm w-40" onchange="loadDailyLogs()">
+                        </div>
+                    </div>
+                    <div class="overflow-hidden rounded-lg border border-slate-700">
+                        <table class="w-full text-left text-sm">
+                            <thead class="bg-slate-800 text-slate-400 uppercase text-xs"><tr><th class="p-4">Time</th><th>Reg No</th><th>Vehicle</th><th>Owner</th><th>Result</th><th class="text-right p-4">Fee</th></tr></thead>
+                            <tbody id="dailyLogList" class="divide-y divide-slate-800"></tbody>
+                        </table>
+                        <div id="dailyEmpty" class="p-8 text-center text-slate-500 italic">Select a date to view logs.</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- VIEW: FINANCE PORTAL -->
+            <div id="view-finance" class="hidden space-y-6">
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+                    <div class="glass-panel p-6 border-l-4 border-blue-500"><p class="text-xs text-slate-400 uppercase">Total Inflow</p><p class="text-2xl font-bold text-blue-400 mt-1" id="finInflow">₹0</p></div>
+                    <div class="glass-panel p-6 border-l-4 border-red-500"><p class="text-xs text-slate-400 uppercase">Total Outflow</p><p class="text-2xl font-bold text-red-400 mt-1" id="finOutflow">₹0</p></div>
+                    <div class="glass-panel p-6 border-l-4 border-green-500"><p class="text-xs text-slate-400 uppercase">Net Profit</p><p class="text-2xl font-bold text-green-400 mt-1" id="finProfit">₹0</p></div>
+                </div>
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+                    <div class="glass-panel p-6 md:col-span-1">
+                        <h3 class="font-bold text-white mb-4" id="transFormTitle">New Transaction</h3>
+                        <form id="transactionForm" class="space-y-4">
+                            <input type="hidden" id="transEditId">
+                            <select id="transType" class="bg-slate-900 font-bold text-sm border-slate-700" onchange="updateTransColor()"><option value="Expense">🔴 Add Expense</option><option value="Income">🟢 Add Extra Income</option></select>
+                            <input type="text" id="transDesc" placeholder="Description" required>
+                            <div class="relative"><span class="absolute left-3 top-2.5 text-slate-400">₹</span><input type="number" id="transAmount" placeholder="Amount" class="pl-8" required></div>
+                            <input type="date" id="transDate" required>
+                            <select id="transCat"><option>Operational</option><option>Salary</option><option>Utilities</option><option>Sales</option><option>Misc</option></select>
+                            <div class="flex gap-2"><button type="submit" class="btn-primary w-full" id="transSubmitBtn">Log Transaction</button><button type="button" id="transCancelBtn" onclick="resetTransForm()" class="hidden w-1/3 bg-slate-700 text-white rounded text-xs">Cancel</button></div>
+                        </form>
+                    </div>
+                    <div class="glass-panel p-6 md:col-span-2"><h3 class="font-bold text-white mb-4">Unified Ledger</h3><div class="overflow-y-auto max-h-96"><table class="w-full text-sm text-left text-slate-400"><thead class="text-xs uppercase border-b border-slate-700"><tr><th class="py-2">Date</th><th>Description</th><th>Type</th><th class="text-right">Amount</th><th class="text-right">Actions</th></tr></thead><tbody id="ledgerList"></tbody></table></div></div>
+                </div>
+            </div>
+
+            <!-- VIEW: CRM -->
+            <div id="view-crm" class="hidden space-y-4">
+                <div class="glass-panel p-6">
+                    <h2 class="text-2xl font-bold text-white mb-4">Daily Expiry Manager</h2>
+                    <div class="bg-green-900/20 border border-green-800 p-4 rounded-lg mb-6 flex flex-col md:flex-row justify-between items-center gap-4">
+                        <div><h3 class="font-bold text-green-400">Select Renewal Date</h3><p class="text-xs text-green-200/60">Load vehicles expiring on this day.</p></div>
+                        <div class="flex gap-2 items-center">
+                            <input type="date" id="crmExportDate" class="bg-slate-900 border-slate-700 text-xs w-32" onchange="loadExpiryPreview()">
+                            <button onclick="toggleTemplateEditor()" class="bg-slate-700 hover:bg-slate-600 text-white px-3 py-2 rounded text-xs font-bold">📝 Edit Template</button>
+                        </div>
+                    </div>
+                    <div id="templateEditor" class="hidden mb-6 bg-slate-800 p-4 rounded border border-slate-700"><h3 class="text-xs font-bold text-slate-400 uppercase mb-2">Message Template</h3><p class="text-[10px] text-slate-500 mb-2">Use {reg} for Registration and {date} for Expiry.</p><textarea id="waTemplateText" rows="6" class="w-full p-2 text-xs bg-slate-900 border border-slate-600 rounded text-white"></textarea><div class="flex justify-end mt-2 gap-2"><button onclick="saveTemplate()" class="btn-primary text-xs">Save</button><button onclick="toggleTemplateEditor()" class="text-xs text-slate-400 hover:text-white">Cancel</button></div></div>
+                    <div id="previewContainer" class="mb-8 hidden"><h3 class="text-sm font-bold text-slate-400 uppercase mb-2">Expiring on <span id="previewDateText" class="text-white"></span></h3><div class="overflow-hidden rounded-lg border border-slate-700 bg-slate-800/30"><table class="w-full text-left text-sm text-slate-300"><thead class="bg-slate-800 text-slate-400 uppercase text-xs"><tr><th class="p-2">Reg No</th><th>Owner Phone</th><th class="text-right p-2">Action</th></tr></thead><tbody id="previewList" class="divide-y divide-slate-800"></tbody></table><div id="previewEmpty" class="p-4 text-center text-xs text-slate-500 italic hidden">No expirations found on this date.</div></div></div>
+                    <div class="overflow-hidden rounded-lg border border-slate-700 mt-8"><div class="bg-slate-800 px-4 py-2 text-xs font-bold text-slate-400 uppercase">Upcoming Renewals (Next 30 Days)</div><table class="w-full text-left text-sm text-slate-300"><thead class="bg-slate-800 text-slate-400 uppercase text-xs"><tr><th class="p-4">Expiry</th><th>Client</th><th>Reg No</th><th class="text-right p-4">Action</th></tr></thead><tbody id="renewalList" class="divide-y divide-slate-800"></tbody></table></div>
+                </div>
+            </div>
+
+            <!-- RECORDS VIEW -->
+            <div id="view-records" class="hidden space-y-4">
+                <div class="glass-panel p-4 overflow-hidden">
+                    <div class="flex justify-between items-center mb-4 px-2">
+                        <h2 class="text-xl font-bold text-white">All Records</h2>
+                        <input type="text" id="recordFilter" placeholder="Filter by Reg No..." class="w-64 bg-slate-900 border-slate-700 text-sm py-1" onkeyup="loadRecords(this.value)">
+                    </div>
+                    <table class="w-full text-left text-sm text-slate-300">
+                        <thead class="text-xs uppercase bg-slate-900 text-slate-500"><tr><th class="p-3">Registration</th><th>Owner</th><th>Vehicle</th><th>Result</th><th>Payment</th><th class="text-right">Action</th></tr></thead>
+                        <tbody id="fullRecordsList"></tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- SETTINGS VIEW -->
+            <div id="view-settings" class="hidden"><div class="glass-panel p-8 max-w-2xl mx-auto"><h3 class="text-xl font-bold text-white mb-6">Settings</h3><div class="space-y-4 border-b border-slate-700 pb-6 mb-6"><h4 class="text-sm font-bold text-sky-400 uppercase">Inventory</h4><div class="flex justify-between items-center"><span class="text-slate-400">Hologram Sticker Stock</span><input type="number" id="invStickers" value="100" class="w-24 text-right bg-slate-900 border-slate-700"></div></div><div id="rateSettings"></div><button onclick="saveRates()" class="w-full btn-primary mt-8">Save Configuration</button></div></div>
+        </div>
+    </main>
+</div>
+
+<!-- CLOSING REPORT MODAL -->
+<div id="closingModal" class="fixed inset-0 bg-black/80 z-50 hidden flex items-center justify-center p-4">
+    <div class="bg-slate-900 border border-slate-700 p-8 rounded-2xl w-full max-w-sm shadow-2xl">
+        <h2 class="text-xl font-bold text-white mb-1">Daily Closing Report</h2>
+        <p class="text-sm text-slate-400 mb-6" id="closingDate">...</p>
+        <div class="space-y-4">
+            <div class="flex justify-between border-b border-slate-800 pb-2"><span class="text-slate-400">Total Tests</span><span class="text-white font-mono font-bold" id="crCount">0</span></div>
+            <div class="flex justify-between items-center"><span class="text-slate-400 flex items-center gap-2"><span class="w-2 h-2 rounded-full bg-green-500"></span> Cash</span><span class="text-green-400 font-mono" id="crCash">₹0</span></div>
+            <div class="flex justify-between items-center"><span class="text-slate-400 flex items-center gap-2"><span class="w-2 h-2 rounded-full bg-blue-500"></span> UPI / Online</span><span class="text-blue-400 font-mono" id="crUPI">₹0</span></div>
+            <div class="mt-4 pt-4 border-t border-slate-700 flex justify-between items-center"><span class="text-white font-bold uppercase">Total Revenue</span><span class="text-xl text-yellow-400 font-mono font-bold" id="crTotal">₹0</span></div>
+        </div>
+        <button onclick="document.getElementById('closingModal').classList.add('hidden')" class="w-full mt-8 bg-slate-800 hover:bg-slate-700 text-white py-3 rounded-lg font-bold">Close Report</button>
+    </div>
+</div>
+
+<!-- EDIT/HISTORY MODALS -->
+<div id="editVehicleModal" class="fixed inset-0 bg-black/80 z-50 hidden flex items-center justify-center p-4">
+    <div class="bg-slate-900 border border-slate-700 p-6 rounded-xl w-full max-w-md shadow-2xl relative">
+        <h3 class="text-lg font-bold text-white mb-4">Edit Record</h3>
+        <input type="hidden" id="editVId">
+        <div class="space-y-3">
+            <div><label class="text-xs text-slate-500">Registration</label><input type="text" id="editReg" class="bg-slate-900 border-slate-700"></div>
+            <div class="flex gap-2"><select id="editResult" class="bg-slate-900 border-slate-700"><option value="Pass">PASS</option><option value="Fail">FAIL</option><option value="Unsuccessful">ABORTED</option></select><select id="editPayment" class="bg-slate-900 border-slate-700"><option value="Cash">Cash</option><option value="UPI">UPI</option></select></div>
+            <div><label class="text-xs text-slate-500">Fee</label><input type="number" id="editFee" class="bg-slate-900 border-slate-700"></div>
+            <button onclick="saveVehicleEdit()" class="w-full btn-primary">Update</button>
+            <button onclick="document.getElementById('editVehicleModal').classList.add('hidden')" class="w-full mt-2 text-xs text-slate-500 hover:text-white">Cancel</button>
+        </div>
+    </div>
+</div>
+
+<div id="detailModal" class="fixed inset-0 bg-black/80 z-50 hidden flex items-center justify-center p-4">
+    <div class="bg-slate-900 border border-slate-700 p-6 rounded-xl w-full max-w-md shadow-2xl relative">
+        <button onclick="document.getElementById('detailModal').classList.add('hidden')" class="absolute top-4 right-4 text-slate-500 hover:text-white">✕</button>
+        <h3 class="text-lg font-bold text-white mb-4 flex items-center gap-2"><span class="text-xl">📄</span> Test Details</h3>
+        <div id="detailContent" class="space-y-3 text-sm text-slate-300"></div>
+    </div>
+</div>
+
+<div id="globalHistoryModal" class="fixed inset-0 bg-black/80 z-50 hidden flex items-center justify-center p-4">
+    <div class="bg-slate-900 border border-slate-700 p-6 rounded-xl w-full max-w-2xl shadow-2xl relative h-[80vh] flex flex-col">
+        <button onclick="document.getElementById('globalHistoryModal').classList.add('hidden')" class="absolute top-4 right-4 text-slate-500 hover:text-white">✕</button>
+        <h3 class="text-lg font-bold text-white mb-4">Vehicle History: <span id="ghTitle" class="text-sky-400 font-mono"></span></h3>
+        <div class="overflow-auto flex-1">
+            <table class="w-full text-left text-sm text-slate-400"><thead class="border-b border-slate-700 bg-slate-800/50"><tr><th class="p-2">Date</th><th>Result</th><th>Validity</th><th>Fee</th></tr></thead><tbody id="ghList"></tbody></table>
+        </div>
+    </div>
+</div>
+
+<script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+    import { getAuth, signInAnonymously, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+    import { getFirestore, doc, setDoc, getDoc, collection, addDoc, query, where, onSnapshot, updateDoc, deleteDoc, getDocs } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+    const firebaseConfig = {
+      apiKey: "AIzaSyBn_ZyMxC-_1AazfMEWq6VRZREbD4qs-Ko",
+      authDomain: "pollutionmanager.firebaseapp.com",
+      projectId: "pollutionmanager",
+      storageBucket: "pollutionmanager.firebasestorage.app",
+      messagingSenderId: "229902865240",
+      appId: "1:229902865240:web:4dfe579b124b0e89278b2d"
+    };
+
+    let db, auth, activePhone = null;
+    let rates = { Bike: 80, CarP: 100, CarD: 130, Auto: 100, Truck: 250, BS3_Extra: 20 };
+    let inventory = 100;
+    let waTemplate = `പ്രിയ ഉപഭോക്താവേ ,
+നിങ്ങളുടെ വാഹന നമ്പർ {reg} വാഹന മലിനീകരണ സർട്ടിഫിക്കറ്റ് കാലാവധി {date}.ൽ അവസാനിച്ചു.
+
+പിഴകൾ ഒഴിവാക്കാൻ കഴിയുന്നത്ര വേഗം പുതുക്കുക.
+
+ഞങ്ങൾ സാധാരണ ദിവസങ്ങളിൽ രാവിലെ 8 മുതൽ വൈകിട്ട് 7 വരെ തുറന്നിരിക്കും.
+ഞായറാഴ്ച അവധിയായിരിക്കും.
+
+വെപ്പർ വാഹന പുക മലിനീകരണ പരിശോധനാ കേന്ദ്രം,
+ലക്ഷ്മി ആർക്കേഡ്, ചെറിയപല്ലംതുരുത്ത്, വടക്കൻ പറവൂർ, കേരളം, പിൻ 683513.
+PH-‪+917907569449`;
+
+    // UTILITY: Date Formatter (YYYY-MM-DD to DD-MM-YYYY)
+    window.formatDate = (isoDate) => {
+        if (!isoDate) return '';
+        const [year, month, day] = isoDate.split('-');
+        return `${day}-${month}-${year}`;
+    };
+
+    try {
+        const app = initializeApp(firebaseConfig);
+        auth = getAuth(app);
+        db = getFirestore(app);
+        onAuthStateChanged(auth, (user) => { if (user) { document.getElementById('loader').style.display = 'none'; document.getElementById('loginPortal').classList.remove('hidden'); } });
+        signInAnonymously(auth).catch(e => console.warn("Auth check:", e));
+    } catch (e) { alert("Config Error"); }
+
+    window.nav = (view) => {
+        document.querySelectorAll('[id^="view-"]').forEach(el => el.classList.add('hidden'));
+        document.getElementById(`view-${view}`).classList.remove('hidden');
+        document.querySelectorAll('.nav-item').forEach(el => el.classList.remove('active'));
+        
+        if (view === 'crm') loadCRM();
+        if (view === 'finance') loadFinance();
+        if (view === 'records') loadRecords();
+        if (view === 'reports') {
+             // Set default range to current month for report
+             const date = new Date();
+             document.getElementById('repEnd').value = date.toISOString().split('T')[0];
+             date.setDate(1);
+             document.getElementById('repStart').value = date.toISOString().split('T')[0];
+             generateReport();
+        }
+        if (view === 'daily') loadDailyLogs();
+    };
+
+    document.getElementById('operatorForm').onsubmit = (e) => {
+        e.preventDefault();
+        document.getElementById('loginPortal').classList.add('hidden');
+        document.getElementById('mainApp').classList.remove('hidden');
+        initDashboard();
+        const today = new Date().toISOString().split('T')[0];
+        document.getElementById('dailyLogDate').value = today;
+        document.getElementById('crmExportDate').value = today; 
+        document.getElementById('transDate').value = today;
+        document.getElementById('waTemplateText').value = waTemplate;
+        loadDailyLogs();
+        loadSettings();
+    };
+
+    // --- REPORT GENERATOR ---
+    window.generateReport = async () => {
+        const startStr = document.getElementById('repStart').value;
+        const endStr = document.getElementById('repEnd').value;
+        if (!startStr || !endStr) return alert("Select date range");
+
+        const startDate = new Date(startStr);
+        const endDate = new Date(endStr);
+        
+        // Previous Period Calc
+        const diffTime = Math.abs(endDate - startDate);
+        const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24)) + 1; 
+        const prevEnd = new Date(startDate);
+        prevEnd.setDate(prevEnd.getDate() - 1);
+        const prevStart = new Date(prevEnd);
+        prevStart.setDate(prevStart.getDate() - diffDays + 1);
+        
+        const prevStartStr = prevStart.toISOString().split('T')[0];
+        const prevEndStr = prevEnd.toISOString().split('T')[0];
+
+        // Fetch All Data
+        const vSnap = await getDocs(collection(db, 'vehicles'));
+        const eSnap = await getDocs(collection(db, 'expenses'));
+        const tSnap = await getDocs(collection(db, 'transactions')); // Extra income
+
+        let curRev = 0, curExp = 0, curTests = 0;
+        let prevRev = 0, prevExp = 0, prevTests = 0;
+
+        // Stats Buckets
+        let fuelStats = {}, typeStats = {}, payStats = {Cash:0, UPI:0};
+        let trendData = {}; // Date -> Revenue
+
+        // Process Vehicles
+        vSnap.forEach(d => {
+            const v = d.data();
+            const date = v.addedAt?.split('T')[0] || v.lastTestDate;
+            const fee = v.testFee || 0;
+
+            if (date >= startStr && date <= endStr) {
+                curRev += fee;
+                curTests++;
+                // Stats
+                fuelStats[v.fuelType] = (fuelStats[v.fuelType] || 0) + 1;
+                typeStats[v.vehicleType] = (typeStats[v.vehicleType] || 0) + 1;
+                payStats[v.paymentMode || 'Cash']++;
+                trendData[date] = (trendData[date] || 0) + fee;
+            } else if (date >= prevStartStr && date <= prevEndStr) {
+                prevRev += fee;
+                prevTests++;
+            }
+        });
+
+        // Process Expenses/Transactions
+        const processTrans = (item, date, amount, type) => {
+            if (date >= startStr && date <= endStr) {
+                if (type === 'Expense') curExp += amount;
+                else curRev += amount; // Extra Income
+            } else if (date >= prevStartStr && date <= prevEndStr) {
+                if (type === 'Expense') prevExp += amount;
+                else prevRev += amount;
+            }
+        };
+
+        eSnap.forEach(d => processTrans(d.data(), d.data().date, d.data().amount, 'Expense'));
+        tSnap.forEach(d => processTrans(d.data(), d.data().date, d.data().amount, d.data().type));
+
+        // Updates UI
+        updateStatCard('repRev', curRev, prevRev);
+        updateStatCard('repExp', curExp, prevExp, true); // True for inverse (less expense is good)
+        updateStatCard('repNet', curRev - curExp, prevRev - prevExp);
+        updateStatCard('repTests', curTests, prevTests);
+
+        // Charts
+        renderChart('repTrendChart', 'line', Object.keys(trendData).sort(), Object.values(trendData), '#3b82f6');
+        renderChart('repPayChart', 'pie', Object.keys(payStats), Object.values(payStats), ['#22c55e', '#3b82f6']);
+        renderChart('repVehChart', 'doughnut', Object.keys(typeStats), Object.values(typeStats), ['#3b82f6','#10b981','#f59e0b','#ef4444']);
+        renderChart('repFuelChart', 'doughnut', Object.keys(fuelStats), Object.values(fuelStats), ['#ef4444','#3b82f6','#22c55e','#eab308']);
+    };
+
+    function updateStatCard(id, current, previous, inverse = false) {
+        const el = document.getElementById(id);
+        const trendEl = document.getElementById(id + 'Trend');
+        el.textContent = (id === 'repTests' ? '' : '₹') + current;
+        
+        if (previous === 0) {
+            trendEl.textContent = "N/A";
+            trendEl.className = "text-xs mb-1 text-slate-500";
+            return;
+        }
+
+        const diff = ((current - previous) / previous) * 100;
+        const isGood = inverse ? diff < 0 : diff > 0;
+        const arrow = diff > 0 ? '↑' : '↓';
+        
+        trendEl.textContent = `${arrow} ${Math.abs(diff).toFixed(1)}%`;
+        trendEl.className = `text-xs mb-1 ${isGood ? 'trend-up' : 'trend-down'}`;
+    }
+
+    // Unified Chart Render
+    let reportCharts = {};
+    function renderChart(id, type, labels, data, colors) {
+        const ctx = document.getElementById(id).getContext('2d');
+        if(reportCharts[id]) reportCharts[id].destroy();
+        
+        // Special config for Line Chart (Trend)
+        const isLine = type === 'line';
+        const bgColor = isLine ? 'rgba(59, 130, 246, 0.1)' : colors;
+        const borderColor = isLine ? '#3b82f6' : '#1e293b';
+
+        reportCharts[id] = new Chart(ctx, {
+            type: type,
+            data: {
+                labels: labels,
+                datasets: [{
+                    label: 'Data',
+                    data: data,
+                    backgroundColor: bgColor,
+                    borderColor: borderColor,
+                    borderWidth: isLine ? 2 : 0,
+                    fill: isLine,
+                    tension: 0.4
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: { 
+                    legend: { display: !isLine, position: 'right', labels: { color: '#94a3b8', boxWidth: 10 } } 
+                },
+                scales: {
+                    x: { display: isLine, grid: { display: false }, ticks: { color: '#64748b' } },
+                    y: { display: isLine, grid: { color: '#334155' }, ticks: { color: '#64748b' } }
+                }
+            }
+        });
+    }
+
+    window.toggleTemplateEditor = () => { const editor = document.getElementById('templateEditor'); editor.classList.toggle('hidden'); };
+    window.saveTemplate = () => { waTemplate = document.getElementById('waTemplateText').value; alert("Template Saved!"); toggleTemplateEditor(); };
+
+    window.loadExpiryPreview = async () => {
+        const date = document.getElementById('crmExportDate').value;
+        const list = document.getElementById('previewList');
+        const container = document.getElementById('previewContainer');
+        const empty = document.getElementById('previewEmpty');
+        const dateText = document.getElementById('previewDateText');
+
+        if(!date) return;
+        
+        dateText.textContent = formatDate(date); // USE FORMATTER
+        container.classList.remove('hidden');
+        list.innerHTML = '<tr><td colspan="3" class="p-2 text-center text-xs text-slate-500">Loading...</td></tr>';
+
+        const q = query(collection(db, 'vehicles'), where('dueDate', '==', date));
+        const snap = await getDocs(q);
+
+        list.innerHTML = "";
+
+        if(snap.empty) {
+            empty.classList.remove('hidden');
+            return;
+        }
+        empty.classList.add('hidden');
+
+        snap.forEach(d => {
+            const v = d.data();
+            // USE FORMATTER
+            const msg = waTemplate.replace('{reg}', v.regNo).replace('{date}', formatDate(v.dueDate));
+            const tr = document.createElement('tr');
+            tr.className = "border-b border-slate-700 text-xs";
+            tr.innerHTML = `
+                <td class="p-2 font-bold text-white">${v.regNo}</td>
+                <td class="p-2 text-slate-400">${v.ownerPhone}</td>
+                <td class="p-2 text-right">
+                    <a href="https://wa.me/91${v.ownerPhone}?text=${encodeURIComponent(msg)}" target="_blank" class="bg-green-600 text-white px-3 py-1 rounded text-xs font-bold hover:bg-green-500 flex items-center justify-center gap-1">
+                        <span>📱</span> Send
+                    </a>
+                </td>
+            `;
+            list.appendChild(tr);
+        });
+    };
+
+    window.loadDailyLogs = async () => {
+        const dateInput = document.getElementById('dailyLogDate').value;
+        const list = document.getElementById('dailyLogList');
+        const empty = document.getElementById('dailyEmpty');
+        
+        list.innerHTML = '<tr><td colspan="6" class="p-4 text-center text-slate-500">Loading...</td></tr>';
+        
+        const q = query(collection(db, 'vehicles'));
+        const snap = await getDocs(q);
+        const profilesSnap = await getDocs(collection(db, 'profiles'));
+        const profiles = {};
+        profilesSnap.forEach(p => profiles[p.id] = p.data().name || "Unknown");
+
+        const logs = [];
+        snap.forEach(d => {
+            const v = d.data();
+            if (v.lastTestDate === dateInput) logs.push({id: d.id, ...v});
+        });
+
+        list.innerHTML = "";
+        if(logs.length === 0) { document.getElementById('dailyEmpty').classList.remove('hidden'); return; }
+        document.getElementById('dailyEmpty').classList.add('hidden');
+        logs.sort((a,b) => new Date(b.addedAt) - new Date(a.addedAt));
+
+        logs.forEach(v => {
+            let statusBadge = v.testResult === 'Pass' ? '<span class="text-green-400 font-bold text-xs bg-green-900/20 px-2 py-1 rounded">PASS</span>' : (v.testResult === 'Fail' ? '<span class="text-red-400 font-bold text-xs bg-red-900/20 px-2 py-1 rounded">FAIL</span>' : '<span class="text-yellow-400 font-bold text-xs bg-yellow-900/20 px-2 py-1 rounded">ABORTED</span>');
+            const tr = document.createElement('tr');
+            tr.className = 'hover:bg-slate-800/50 border-b border-slate-800 transition cursor-pointer';
+            tr.onclick = () => showDetailModal(v);
+            tr.innerHTML = `<td class="p-4 text-slate-400 text-xs">${new Date(v.addedAt).toLocaleTimeString([], {hour:'2-digit', minute:'2-digit'})}</td><td class="font-mono font-bold text-white">${v.regNo}</td><td class="text-sm text-slate-300">${v.vehicleType}</td><td class="text-sm text-sky-400">${profiles[v.ownerPhone]||'Unknown'}<div class="text-[10px] text-slate-500">${v.ownerPhone}</div></td><td>${statusBadge}</td><td class="text-right p-4 font-mono text-green-400">₹${v.testFee}</td>`;
+            list.appendChild(tr);
+        });
+    };
+
+    window.showDetailModal = (v) => { const m=document.getElementById('detailModal'); const c=document.getElementById('detailContent'); let sc=v.testResult==='Fail'?'text-red-400':'text-green-400'; c.innerHTML=`<div class="grid grid-cols-2 gap-4 mb-4 pb-4 border-b border-slate-700"><div><p class="text-xs text-slate-500 uppercase">Reg</p><p class="text-xl font-bold text-white font-mono">${v.regNo}</p></div><div class="text-right"><p class="text-xs text-slate-500 uppercase">Status</p><p class="text-xl font-bold ${sc}">${v.testResult||'Pass'}</p></div></div><div class="space-y-2"><div class="flex justify-between"><span class="text-slate-500">Phone:</span><span class="text-white">${v.ownerPhone}</span></div><div class="flex justify-between"><span class="text-slate-500">Vehicle:</span><span class="text-white">${v.manufacturer} ${v.model} (${v.vehicleType})</span></div><div class="flex justify-between"><span class="text-slate-500">Tested:</span><span class="text-white">${formatDate(v.lastTestDate)}</span></div><div class="flex justify-between"><span class="text-slate-500">Valid:</span><span class="text-white">${formatDate(v.dueDate)}</span></div><div class="flex justify-between pt-2 border-t border-slate-700"><span class="text-slate-500">Payment:</span><span class="text-white">${v.paymentMode} - ₹${v.testFee}</span></div></div>`; m.classList.remove('hidden'); };
+    
+    window.fetchClientContext = async (overridePhone = null) => { const phoneInput = document.getElementById('opClientPhone'); const phone = overridePhone || phoneInput.value.trim(); if(!phone) return alert("Enter Phone"); if(overridePhone) phoneInput.value = phone; activePhone = phone; const ref = doc(db, 'profiles', phone); try { const snap = await getDoc(ref); if(snap.exists()) { const data = snap.data(); document.getElementById('opClientName').value = data.name || ""; document.getElementById('opClientAddress').value = data.address || ""; } else { await setDoc(ref, { phone, name: "", address: "", createdAt: new Date().toISOString() }); } document.getElementById('vehicleEntryPanel').classList.remove('opacity-50', 'pointer-events-none'); document.getElementById('activeClientDetails').classList.remove('hidden'); document.getElementById('clientBadge').textContent = "Client: " + phone; document.getElementById('clientBadge').classList.replace('text-slate-300', 'text-green-400'); fetchClientFleet(phone); } catch(e) { alert("DB Connection Issue."); } };
+    async function fetchClientFleet(phone) { const q = query(collection(db, 'vehicles'), where('ownerPhone', '==', phone)); const snap = await getDocs(q); const list = document.getElementById('clientFleetList'); const panel = document.getElementById('clientFleetPanel'); list.innerHTML = ""; if (snap.empty) { panel.classList.add('hidden'); return; } panel.classList.remove('hidden'); const uniqueVehicles = new Map(); snap.forEach(d => { const v = d.data(); uniqueVehicles.set(v.regNo, v); }); uniqueVehicles.forEach((v) => { const item = document.createElement('div'); item.className = "bg-slate-800 p-3 rounded border border-slate-700 flex justify-between items-center text-sm mb-2"; item.innerHTML = `<div><p class="font-bold text-white">${v.regNo}</p><p class="text-xs text-slate-400">${v.vehicleType} - ${v.model || 'Unknown'}</p></div><button class="bg-sky-600 hover:bg-sky-500 text-white px-3 py-1 rounded text-xs font-bold transition" id="renewBtn-${v.regNo}">Renew</button>`; list.appendChild(item); document.getElementById(`renewBtn-${v.regNo}`).onclick = () => { prefillRenew(v); loadVehicleHistory(v.regNo); }; }); }
+    window.loadVehicleHistory = async (regNo) => { const panel = document.getElementById('vehicleHistoryPanel'); const list = document.getElementById('historyList'); const title = document.getElementById('historyRegNo'); panel.classList.remove('hidden'); title.textContent = regNo; list.innerHTML = '<tr><td colspan="4" class="p-2 text-center">Loading...</td></tr>'; const q = query(collection(db, 'vehicles'), where('regNo', '==', regNo)); const snap = await getDocs(q); if (snap.empty) { list.innerHTML = '<tr><td colspan="4" class="p-2 text-center">No history found.</td></tr>'; return; } const docs = snap.docs.map(d => d.data()).sort((a,b) => new Date(b.addedAt) - new Date(a.addedAt)); list.innerHTML = docs.map(v => { let resultColor = 'text-slate-400'; if (v.testResult === 'Fail') resultColor = 'text-red-400'; else if (v.testResult === 'Pass') resultColor = 'text-green-400'; else if (v.testResult === 'Unsuccessful') resultColor = 'text-yellow-400'; return `<tr class="border-b border-slate-800"><td class="p-2 text-slate-300">${formatDate(v.lastTestDate)}</td><td class="p-2 font-bold ${resultColor}">${v.testResult || 'Pass'}</td><td class="p-2">${formatDate(v.dueDate)}</td><td class="p-2">₹${v.testFee}</td></tr>`; }).join(''); };
+    window.prefillRenew = (v) => { document.getElementById('vReg').value=v.regNo; document.getElementById('vType').value=v.vehicleType; document.getElementById('vFuel').value=v.fuelType; document.getElementById('vMake').value=v.manufacturer; document.getElementById('vModel').value=v.model; document.getElementById('vBS').value=v.bharatStage; autoFillFee(); const panel = document.getElementById('vehicleEntryPanel'); panel.classList.add('ring-2', 'ring-green-500'); panel.scrollIntoView({ behavior: 'smooth' }); setTimeout(() => panel.classList.remove('ring-2', 'ring-green-500'), 800); };
+    window.resetForm = () => { document.getElementById('vehicleForm').reset(); document.getElementById('vDate').value = new Date().toISOString().split('T')[0]; document.getElementById('vehicleHistoryPanel').classList.add('hidden'); };
+    window.saveClientDetails = async () => { if(!activePhone) return; await updateDoc(doc(db, 'profiles', activePhone), { name: document.getElementById('opClientName').value, address: document.getElementById('opClientAddress').value }); alert("Saved"); };
+    window.clearContext = () => { activePhone = null; document.getElementById('vehicleEntryPanel').classList.add('opacity-50', 'pointer-events-none'); document.getElementById('activeClientDetails').classList.add('hidden'); document.getElementById('clientFleetPanel').classList.add('hidden'); document.getElementById('vehicleHistoryPanel').classList.add('hidden'); document.getElementById('opClientPhone').value = ""; };
+    window.autoFillFee = () => { const type = document.getElementById('vType').value; const fuel = document.getElementById('vFuel').value; const bs = document.getElementById('vBS').value; let fee = 0; if (type === 'Bike') fee = rates.Bike; else if (type === 'Auto') fee = rates.Auto; else if (type === 'Truck') fee = rates.Truck; else if (type === 'Car') { fee = (fuel === 'Diesel') ? rates.CarD : rates.CarP; } if (bs === 'BS-III') fee += rates.BS3_Extra; document.getElementById('vFee').value = fee; };
+    document.getElementById('vehicleForm').onsubmit = async (e) => { e.preventDefault(); const tDate = document.getElementById('vDate').value; const valid = parseInt(document.getElementById('vValid').value); const d = new Date(tDate); d.setMonth(d.getMonth() + valid); d.setDate(d.getDate() - 1); const fee = parseInt(document.getElementById('vFee').value); try { await addDoc(collection(db, 'vehicles'), { ownerPhone: activePhone, regNo: document.getElementById('vReg').value.toUpperCase(), vehicleType: document.getElementById('vType').value, fuelType: document.getElementById('vFuel').value, manufacturer: document.getElementById('vMake').value, model: document.getElementById('vModel').value, bharatStage: document.getElementById('vBS').value, testFee: fee, testResult: document.getElementById('vResult').value, paymentMode: document.getElementById('vPayment').value, lastTestDate: tDate, dueDate: d.toISOString().split('T')[0], addedAt: new Date().toISOString() }); inventory--; document.getElementById('invStickers').value = inventory; alert("Generated!"); const savedReg = document.getElementById('vReg').value.toUpperCase(); resetForm(); fetchClientFleet(activePhone); loadVehicleHistory(savedReg); } catch(e) { alert(e.message); } };
+    function initDashboard() { const q = query(collection(db, 'vehicles')); onSnapshot(q, (snap) => { let count = 0, rev = 0, exp = 0; const recent = []; snap.forEach(d => { const v = d.data(); if(v.addedAt?.startsWith(new Date().toISOString().split('T')[0])) { count++; rev += (v.testFee || 0); } if(new Date(v.dueDate) < new Date()) exp++; recent.push(v); }); document.getElementById('kpiCount').textContent = count; document.getElementById('kpiRevenue').textContent = "₹" + rev; document.getElementById('kpiExpired').textContent = exp; document.getElementById('recentActivityList').innerHTML = recent.sort((a,b) => new Date(b.addedAt) - new Date(a.addedAt)).slice(0,5).map(v => { let statusColor = 'bg-slate-700 text-slate-300'; if (v.testResult === 'Fail') statusColor = 'bg-red-900 text-red-300'; else if (v.testResult === 'Pass') statusColor = 'bg-green-900 text-green-300'; else if (v.testResult === 'Unsuccessful') statusColor = 'bg-yellow-900 text-yellow-300'; return `<tr class="border-b border-slate-800"><td class="py-3 font-mono font-bold text-white">${v.regNo}</td><td>${v.ownerPhone}</td><td>${v.vehicleType}</td><td><span class="text-xs ${statusColor} px-2 py-1 rounded">${v.testResult || 'Pass'}</span></td></tr>`; }).join(''); loadFinance(); if(document.getElementById('view-stats').classList.contains('hidden') === false) loadAnalytics(); }); }
+    window.generateClosingReport = async () => { const today = new Date().toISOString().split('T')[0]; document.getElementById('closingDate').textContent = formatDate(today); const q = query(collection(db, 'vehicles')); const snap = await getDocs(q); let count = 0, cash = 0, upi = 0, total = 0; snap.forEach(d => { const v = d.data(); if (v.addedAt?.startsWith(today)) { count++; const fee = (v.testFee || 0); total += fee; if (v.paymentMode === 'UPI') upi += fee; else cash += fee; } }); document.getElementById('crCount').textContent = count; document.getElementById('crCash').textContent = "₹" + cash; document.getElementById('crUPI').textContent = "₹" + upi; document.getElementById('crTotal').textContent = "₹" + total; document.getElementById('closingModal').classList.remove('hidden'); };
+    document.getElementById('globalSearch').addEventListener('change', async (e) => { const term = e.target.value.trim().toUpperCase(); if (!term) return; const vQ = query(collection(db, 'vehicles'), where('regNo', '==', term)); const vSnap = await getDocs(vQ); if(!vSnap.empty) { const vData = vSnap.docs[0].data(); nav('operations'); await fetchClientContext(vData.ownerPhone); setTimeout(() => { prefillRenew(vData); loadVehicleHistory(term); }, 500); return; } const pRef = doc(db, 'profiles', term); const pSnap = await getDoc(pRef); if(pSnap.exists()) { nav('operations'); fetchClientContext(term); return; } alert("No client or vehicle found."); });
+    function loadRecords() { getDocs(collection(db, 'vehicles')).then(snap => { document.getElementById('fullRecordsList').innerHTML = snap.docs.map(d => { const v = d.data(); let resultBadge = '<span class="text-green-400 font-bold">PASS</span>'; if (v.testResult === 'Fail') resultBadge = '<span class="text-red-400 font-bold">FAIL</span>'; else if (v.testResult === 'Unsuccessful') resultBadge = '<span class="text-yellow-400 font-bold">ABORTED</span>'; return `<tr class="border-b border-slate-800 hover:bg-slate-800/50"><td class="p-3 font-mono font-bold text-white">${v.regNo}</td><td><div class="text-xs text-slate-400">${v.ownerPhone}</div></td><td>${v.manufacturer} ${v.model} <span class="text-xs text-slate-500">(${v.fuelType})</span></td><td>${resultBadge} <span class="text-xs text-slate-500">(${v.paymentMode || 'Cash'})</span></td><td class="text-right flex justify-end gap-2 py-3"><button onclick="viewHistory('${v.regNo}')" class="text-xs bg-slate-700 px-2 py-1 rounded hover:text-white">📜 History</button><button onclick="openEditVehicle('${d.id}')" class="text-blue-400 hover:text-blue-300 text-xs">✏️</button><button class="text-red-400 hover:text-red-300 text-xs" onclick="deleteRec('${d.id}')">🗑️</button></td></tr>`; }).join(''); }); }
+    window.viewHistory = async (regNo) => { document.getElementById('globalHistoryModal').classList.remove('hidden'); document.getElementById('ghTitle').textContent = regNo; const list = document.getElementById('ghList'); list.innerHTML = '<tr><td colspan="4" class="p-4 text-center">Loading...</td></tr>'; const q = query(collection(db, 'vehicles'), where('regNo', '==', regNo)); const snap = await getDocs(q); const docs = snap.docs.map(d => d.data()).sort((a,b) => new Date(b.addedAt) - new Date(a.addedAt)); list.innerHTML = docs.map(v => { let color = v.testResult==='Fail'?'text-red-400':(v.testResult==='Pass'?'text-green-400':'text-yellow-400'); return `<tr class="border-b border-slate-800"><td class="p-2 text-slate-300">${formatDate(v.lastTestDate)}</td><td class="p-2 font-bold ${color}">${v.testResult||'Pass'}</td><td class="p-2">${formatDate(v.dueDate)}</td><td class="p-2">₹${v.testFee}</td></tr>`; }).join(''); };
+    function loadAnalytics() { getDocs(collection(db, 'vehicles')).then(snap => { let fuel = { Petrol:0, Diesel:0, CNG:0, EV:0 }, types = { Car:0, Bike:0, Auto:0, Truck:0 }; snap.forEach(d => { const v = d.data(); if(fuel[v.fuelType]!==undefined) fuel[v.fuelType]++; if(types[v.vehicleType]!==undefined) types[v.vehicleType]++; }); if(window.fuelChart) window.fuelChart.destroy(); window.fuelChart = new Chart(document.getElementById('chartFuel'), { type: 'doughnut', data: { labels: Object.keys(fuel), datasets: [{ data: Object.values(fuel), backgroundColor: ['#ef4444', '#3b82f6', '#22c55e', '#eab308'], borderWidth: 0 }] } }); if(window.typeChart) window.typeChart.destroy(); window.typeChart = new Chart(document.getElementById('chartType'), { type: 'bar', data: { labels: Object.keys(types), datasets: [{ label: 'Count', data: Object.values(types), backgroundColor: '#3b82f6' }] }, options: { scales: { y: { grid: { color: '#334155' } }, x: { grid: { display: false } } } } }); }); }
+    window.saveRates = () => { inventory=parseInt(document.getElementById('invStickers').value); Object.keys(rates).forEach(k=>rates[k]=parseInt(document.getElementById(`rate_${k}`).value)); alert("Saved"); };
+    async function loadSettings() { document.getElementById('invStickers').value=inventory; const d=document.getElementById('rateSettings'); d.innerHTML=`<div class="grid grid-cols-2 gap-4">${Object.keys(rates).map(k=>`<div class="flex justify-between items-center"><span class="text-slate-400">${k}</span><input type="number" id="rate_${k}" value="${rates[k]}" class="w-24 text-right bg-slate-900 border-slate-700"></div>`).join('')}</div>`; }
+    window.deleteRec = async (id) => { if(confirm("Delete?")) { await deleteDoc(doc(db, 'vehicles', id)); loadRecords(); } };
+    window.updateTransColor = () => { const t = document.getElementById('transType').value; const b = document.getElementById('transSubmitBtn'); if(t==='Expense'){b.className='btn-primary w-full bg-red-600 hover:bg-red-500';b.textContent='Log Expense (-)'}else{b.className='btn-primary w-full bg-green-600 hover:bg-green-500';b.textContent='Log Income (+)'} };
+    document.getElementById('transactionForm').onsubmit = async (e) => { e.preventDefault(); const editId = document.getElementById('transEditId').value; const data = { type:document.getElementById('transType').value, desc:document.getElementById('transDesc').value, amount:parseFloat(document.getElementById('transAmount').value), date:document.getElementById('transDate').value, cat:document.getElementById('transCat').value, addedAt:new Date().toISOString() }; if(editId){await updateDoc(doc(db,'transactions',editId),data);alert("Updated");}else{await addDoc(collection(db,'transactions'),data);alert("Added");} resetTransForm(); loadFinance(); };
+    window.editTrans = (id,t,d,a,dt,c) => { document.getElementById('transEditId').value=id; document.getElementById('transType').value=t; document.getElementById('transDesc').value=d; document.getElementById('transAmount').value=a; document.getElementById('transDate').value=dt; document.getElementById('transCat').value=c; document.getElementById('transSubmitBtn').textContent="Update"; document.getElementById('transCancelBtn').classList.remove('hidden'); updateTransColor(); };
+    window.resetTransForm = () => { document.getElementById('transactionForm').reset(); document.getElementById('transEditId').value=""; document.getElementById('transCancelBtn').classList.add('hidden'); updateTransColor(); };
+    window.deleteTrans = async (id) => { if(confirm("Delete?")){await deleteDoc(doc(db,'transactions',id)); loadFinance();} };
+    function loadFinance() { getDocs(collection(db,'transactions')).then(snap=>{ const m=snap.docs.map(d=>({id:d.id,...d.data()})); getDocs(collection(db,'vehicles')).then(vSnap=>{ const a=vSnap.docs.map(d=>({type:'Income',desc:`Test: ${d.data().regNo}`,amount:d.data().testFee||0,date:d.data().lastTestDate,cat:'Service',isAuto:true})); const all=[...m,...a].sort((a,b)=>new Date(b.date)-new Date(a.date)); let i=0,o=0; all.forEach(t=>{if(t.type==='Income')i+=t.amount;else o+=t.amount;}); document.getElementById('finInflow').textContent="₹"+i; document.getElementById('finOutflow').textContent="₹"+o; document.getElementById('finProfit').textContent="₹"+(i-o); if(document.getElementById('kpiProfit'))document.getElementById('kpiProfit').textContent="₹"+(i-o); const l=document.getElementById('ledgerList'); if(l) l.innerHTML=all.slice(0,100).map(t=>{ const c=t.type==='Income'?'text-green-400':'text-red-400'; const s=t.type==='Income'?'+':'-'; const act=t.isAuto?'<span class="text-xs opacity-50">Auto</span>':`<button onclick="editTrans('${t.id}','${t.type}','${t.desc}','${t.amount}','${t.date}','${t.cat}')" class="text-blue-400 mr-2">✏️</button><button onclick="deleteTrans('${t.id}')" class="text-red-400">🗑️</button>`; return `<tr class="border-b border-slate-800"><td class="py-2 text-xs text-slate-500">${formatDate(t.date)}</td><td>${t.desc}</td><td class="text-xs text-slate-500">${t.cat}</td><td class="text-right ${c} font-mono">${s}₹${t.amount}</td><td class="text-right">${act}</td></tr>`; }).join(''); }); }); }
+    window.openEditVehicle = async (id) => { const snap=await getDoc(doc(db,'vehicles',id)); const v=snap.data(); document.getElementById('editVId').value=id; document.getElementById('editReg').value=v.regNo; document.getElementById('editResult').value=v.testResult||'Pass'; document.getElementById('editPayment').value=v.paymentMode||'Cash'; document.getElementById('editFee').value=v.testFee; document.getElementById('editVehicleModal').classList.remove('hidden'); };
+    window.saveVehicleEdit = async () => { const id=document.getElementById('editVId').value; await updateDoc(doc(db,'vehicles',id),{ regNo:document.getElementById('editReg').value, testResult:document.getElementById('editResult').value, paymentMode:document.getElementById('editPayment').value, testFee:parseInt(document.getElementById('editFee').value) }); document.getElementById('editVehicleModal').classList.add('hidden'); alert("Updated"); loadRecords(); };
+    
+    window.loadCRM = () => { const list = document.getElementById('renewalList'); list.innerHTML = '<tr><td colspan="4" class="text-center p-4">Scanning...</td></tr>'; const today = new Date(); const next30 = new Date(); next30.setDate(today.getDate() + 30); getDocs(collection(db, 'vehicles')).then(snap => { let html = '', tm = 0, wk = 0; snap.forEach(d => { const v = d.data(); const due = new Date(v.dueDate); if (due >= today && due <= next30) { const df = Math.ceil((due - today) / (1000 * 60 * 60 * 24)); if(df<=1)tm++; if(df<=7)wk++; const msg = waTemplate.replace('{reg}', v.regNo).replace('{date}', formatDate(v.dueDate)); html += `<tr class="border-b border-slate-800"><td class="p-4 font-mono text-yellow-400">${formatDate(v.dueDate)}</td><td>${v.ownerPhone}</td><td class="font-bold text-white">${v.regNo}</td><td class="text-right p-4"><a href="https://wa.me/91${v.ownerPhone}?text=${encodeURIComponent(msg)}" target="_blank" class="bg-green-600 text-white px-3 py-1 rounded text-xs font-bold">WhatsApp</a></td></tr>`; } }); document.getElementById('countTomorrow').textContent = tm; document.getElementById('countWeek').textContent = wk; list.innerHTML = html || '<tr><td colspan="4" class="text-center p-4 text-slate-500">No renewals.</td></tr>'; }); };
+
+    document.getElementById('vDate').value = new Date().toISOString().split('T')[0];
+    document.getElementById('transDate').value = new Date().toISOString().split('T')[0];
+</script>
+</body>
+</html>
